@@ -6,12 +6,14 @@ import MonitoringMetricsGrid from "../components/monitoring/MonitoringMetricsGri
 import ControlPanel from "../components/monitoring/ControlPanel";
 import DryingEstimate from "../components/monitoring/DryingEstimate";
 import SchedulerSection from "../components/monitoring/SchedulerSection";
+import ErrorModal from "../components/common/ErrorModal";
 import {
   getActiveSession,
   startSession,
   deploySession,
   retractSession,
   endSession,
+  clearObstruction,
   createSchedule,
   updateSchedule,
   cancelSchedule,
@@ -24,6 +26,7 @@ function MonitoringPage() {
   const [session, setSession] = useState(null);
   const [schedule, setSchedule] = useState(null);
   const [isSessionLoading, setIsSessionLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState(null);
 
   const { data: rtdbStatus, isLoading: isStatusLoading } = useRtdbListener(
     deviceId ? `devices/${deviceId}/status` : null,
@@ -68,50 +71,91 @@ function MonitoringPage() {
   }, [rtdbStatus?.sessionUpdateTrigger, rtdbStatus?.sessionStatus]);
 
   const handleStartSession = async (sessionData) => {
-    const res = await startSession(sessionData);
-    await fetchSessionData();
-    return res;
+    try {
+      const res = await startSession(sessionData);
+      await fetchSessionData();
+      return res;
+    } catch (err) {
+      setErrorMessage(err.message || "Failed to start drying session.");
+      throw err;
+    }
   };
 
   const handleDeploy = async () => {
-    const res = await deploySession();
-    await fetchSessionData();
-    return res;
+    try {
+      const res = await deploySession();
+      await fetchSessionData();
+      return res;
+    } catch (err) {
+      setErrorMessage(err.message || "Failed to deploy clothesline.");
+      throw err;
+    }
   };
 
   const handleRetract = async () => {
-    const res = await retractSession();
-    await fetchSessionData();
-    return res;
+    try {
+      const res = await retractSession();
+      await fetchSessionData();
+      return res;
+    } catch (err) {
+      setErrorMessage(err.message || "Failed to retract clothesline.");
+      throw err;
+    }
   };
 
   const handleEndSession = async () => {
-    const res = await endSession();
-    await fetchSessionData();
-    return res;
+    try {
+      const res = await endSession();
+      await fetchSessionData();
+      return res;
+    } catch (err) {
+      setErrorMessage(err.message || "Failed to end drying session.");
+      throw err;
+    }
+  };
+
+  const handleClearObstruction = async () => {
+    try {
+      const res = await clearObstruction();
+      await fetchSessionData();
+      return res;
+    } catch (err) {
+      setErrorMessage(err.message || "Failed to clear obstruction alert.");
+      throw err;
+    }
   };
 
   const handleSetSchedule = async (scheduleData) => {
-    if (!session) {
-      const res = await startSession(scheduleData);
-      await fetchSessionData();
-      return res;
-    } else if (schedule) {
-      const res = await updateSchedule(schedule.id, scheduleData);
-      await fetchSessionData();
-      return res;
-    } else {
-      const res = await createSchedule(scheduleData);
-      await fetchSessionData();
-      return res;
+    try {
+      if (!session) {
+        const res = await startSession(scheduleData);
+        await fetchSessionData();
+        return res;
+      } else if (schedule) {
+        const res = await updateSchedule(schedule.id, scheduleData);
+        await fetchSessionData();
+        return res;
+      } else {
+        const res = await createSchedule(scheduleData);
+        await fetchSessionData();
+        return res;
+      }
+    } catch (err) {
+      setErrorMessage(err.message || "Failed to update drying schedule.");
+      throw err;
     }
   };
 
   const handleCancelSchedule = async () => {
-    if (!session || !schedule) return;
-    const res = await cancelSchedule(schedule.id, session.id);
-    await fetchSessionData();
-    return res;
+    try {
+      if (!session || !schedule) return;
+      const res = await cancelSchedule(schedule.id, session.id);
+      await fetchSessionData();
+      return res;
+    } catch (err) {
+      setErrorMessage(err.message || "Failed to cancel drying schedule.");
+      throw err;
+    }
   };
 
   const isRtdbLoading =
@@ -141,12 +185,15 @@ function MonitoringPage() {
             deviceConnection={deviceConnection}
             motorStatus={rtdbStatus?.motorStatus}
             fault={rtdbStatus?.fault}
+            hasObstruction={rtdbStatus?.hasObstruction}
             rainDetected={sensors?.rainDetected}
             pulleyPosition={rtdbStatus?.pulleyPosition}
             onStartSession={handleStartSession}
             onDeploy={handleDeploy}
             onRetract={handleRetract}
             onEndSession={handleEndSession}
+            onClearObstruction={handleClearObstruction}
+            onError={(msg) => setErrorMessage(msg)}
           />
         </div>
 
@@ -160,6 +207,13 @@ function MonitoringPage() {
           />
         </div>
       </div>
+
+      <ErrorModal
+        isOpen={Boolean(errorMessage)}
+        onClose={() => setErrorMessage(null)}
+        title="Command Notification"
+        message={errorMessage}
+      />
     </div>
   );
 }

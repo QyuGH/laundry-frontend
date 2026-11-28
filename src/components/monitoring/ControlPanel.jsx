@@ -1,12 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import Modal from "../common/Modal";
-import {
-  Play,
-  Pause,
-  Power,
-  WarningCircle,
-  CheckCircle,
-} from "@phosphor-icons/react";
+import { Play, Pause, WarningCircle } from "@phosphor-icons/react";
 
 const FABRIC_BASELINES = {
   synthetic: 2,
@@ -20,20 +14,23 @@ function ControlPanel({
   deviceConnection,
   motorStatus,
   fault,
+  hasObstruction,
   rainDetected,
   pulleyPosition,
   onStartSession,
   onDeploy,
   onRetract,
   onEndSession,
+  onClearObstruction,
+  onError,
 }) {
   const [isStartModalOpen, setIsStartModalOpen] = useState(false);
   const [isPauseModalOpen, setIsPauseModalOpen] = useState(false);
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
+  const [isRainBlockedModalOpen, setIsRainBlockedModalOpen] = useState(false);
   const [fabricType, setFabricType] = useState("synthetic");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState(null);
-  const [isInitialized, setIsInitialized] = useState(false);
 
   const sessionStatus = session?.status ?? null;
   const isOnline = deviceConnection === "online";
@@ -47,19 +44,50 @@ function ControlPanel({
   const isRainInterrupted = sessionStatus === "rain-interrupted";
   const isPausedOrInterrupted = isPaused || isRainInterrupted;
 
-  const isMoving = isOnline && motorStatus === "moving";
-  const hasFault = isOnline && fault && fault !== "NONE";
+  const isMoving =
+    isOnline &&
+    (motorStatus === "moving" ||
+      motorStatus === "moving_out" ||
+      motorStatus === "moving_in");
+  const isObstructionFault =
+    isOnline && (hasObstruction === true || (fault && fault !== "NONE"));
   const isRaining = rainDetected === true;
+  const isDeployedOutdoors = pulleyPosition === "drying-zone";
 
-  useEffect(() => {
-    if (!isOnline) {
-      setIsInitialized(false);
+  const withSubmit = useCallback(
+    async (actionFn) => {
+      if (isSubmitting) return;
+      setIsSubmitting(true);
+      setActionError(null);
+      try {
+        await actionFn();
+      } catch (err) {
+        const message = err.message || "Action failed. Please try again.";
+        setActionError(message);
+        if (onError) onError(message);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [isSubmitting, onError],
+  );
+
+  const handleStartAttempt = () => {
+    if (isRaining) {
+      setIsRainBlockedModalOpen(true);
+      return;
     }
-  }, [isOnline]);
+    setActionError(null);
+    setIsStartModalOpen(true);
+  };
 
-  useEffect(() => {
-    setIsInitialized(false);
-  }, [sessionStatus]);
+  const handleDeployAttempt = () => {
+    if (isRaining) {
+      setIsRainBlockedModalOpen(true);
+      return;
+    }
+    withSubmit(onDeploy);
+  };
 
   const statusBadge = (() => {
     if (isChecking) {
@@ -78,16 +106,17 @@ function ControlPanel({
       };
     }
 
-    if (hasFault) {
+    if (isObstructionFault) {
       return {
         dotClass: "bg-danger",
         label: "Motor Obstruction Alert",
-        description: "Motor stopped: limit switch not reached. Inspect rack.",
+        description:
+          "Pulley stopped safely. Clear the alert to retract indoors.",
       };
     }
 
     if (isMoving) {
-      const isDeploying = pulleyPosition !== "drying-zone";
+      const isDeploying = motorStatus === "moving_out" || !isDeployedOutdoors;
       return {
         dotClass: "bg-warning animate-pulse",
         label: isDeploying ? "Deploying Outdoors" : "Retracting Indoors",
@@ -98,25 +127,16 @@ function ControlPanel({
     if (isRainInterrupted && isRaining) {
       return {
         dotClass: "bg-warning",
-        label: "Rain Detected",
-        description: "Clothesline retracted until weather clears.",
+        label: "Rain Interrupted",
+        description: "Retracted indoors. Waiting for rain to clear.",
       };
     }
 
     if (isRainInterrupted && !isRaining) {
       return {
-        dotClass: "bg-brand",
-        label: "Rain Cleared",
-        description: "Rain has cleared. Ready to resume drying.",
-      };
-    }
-
-    if (isActive) {
-      return {
-        dotClass: "bg-brand",
-        label: "Session Active",
-        description:
-          "Clothesline is deployed in the drying zone and actively drying.",
+        dotClass: "bg-warning",
+        label: "Rain Cleared (Pending)",
+        description: "Redeployment timer running. Clothesline will redeploy.",
       };
     }
 
@@ -124,50 +144,40 @@ function ControlPanel({
       return {
         dotClass: "bg-warning",
         label: "Session Paused",
-        description:
-          "Clothesline is retracted and the drying session is paused.",
+        description: "Clothesline retracted indoors. Resume when ready.",
+      };
+    }
+
+    if (isActive) {
+      return {
+        dotClass: "bg-success",
+        label: "Drying in Progress",
+        description: "Clothesline is deployed outside and drying.",
       };
     }
 
     if (isPending) {
       return {
         dotClass: "bg-neutral-400",
-        label: "Session Scheduled",
-        description: "Session is waiting for its scheduled start time.",
+        label: "Scheduled",
+        description: "Waiting for scheduled deployment time.",
+      };
+    }
+
+    if (isInactive && isDeployedOutdoors) {
+      return {
+        dotClass: "bg-brand",
+        label: "Rack Deployed Outdoors",
+        description: "Clothesline is outdoors. You can start tracking now.",
       };
     }
 
     return {
-      dotClass: "bg-success",
-      label: "Device Ready",
-      description: "Clothesline is idle and ready for a drying session.",
+      dotClass: "bg-neutral-400",
+      label: "Idle / Retracted",
+      description: "Clothesline is stored indoors. Ready to start drying.",
     };
   })();
-
-  const withSubmit = useCallback(async (action) => {
-    setIsSubmitting(true);
-    setActionError(null);
-    try {
-      await action();
-    } catch (err) {
-      setActionError(err.message || "An unexpected error occurred.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }, []);
-
-  const handleInitialize = () => {
-    setIsSubmitting(true);
-    setActionError(null);
-    setTimeout(() => {
-      if (isOnline) {
-        setIsInitialized(true);
-      } else {
-        setActionError("Device verification failed. Ensure device is online.");
-      }
-      setIsSubmitting(false);
-    }, 800);
-  };
 
   const handleConfirmStart = () =>
     withSubmit(async () => {
@@ -176,7 +186,6 @@ function ControlPanel({
         fabricBaselineDuration: FABRIC_BASELINES[fabricType],
       });
       setIsStartModalOpen(false);
-      setIsInitialized(false);
     });
 
   const handleConfirmPause = () =>
@@ -199,7 +208,6 @@ function ControlPanel({
         </span>
       </div>
 
-      {/* Sub-Card: Current Status Notice */}
       <div className="rounded-lg border border-border bg-canvas/40 p-4.5 sm:p-5 flex flex-col gap-1.5">
         <div className="flex items-center gap-2.5">
           <span
@@ -215,13 +223,12 @@ function ControlPanel({
       </div>
 
       {actionError && (
-        <div className="flex items-center gap-2 p-3 rounded-md bg-danger-soft text-danger text-xs font-medium">
+        <div className="flex items-center gap-2 p-3 rounded-md bg-danger-soft text-danger text-xs font-medium border border-danger-border">
           <WarningCircle className="w-4 h-4 shrink-0" weight="bold" />
           <span>{actionError}</span>
         </div>
       )}
 
-      {/* Control Actions Container */}
       <div className="flex flex-col gap-3 mt-auto pt-2">
         {isChecking && (
           <p className="text-text-muted text-xs italic text-center py-2">
@@ -235,51 +242,64 @@ function ControlPanel({
           </p>
         )}
 
-        {/* 1. Inactive State: Initialize or Start Session */}
-        {isOnline && isInactive && (
-          <>
-            {!isInitialized ? (
-              <button
-                id="initialize-device-btn"
-                onClick={handleInitialize}
-                disabled={isSubmitting || hasFault}
-                className="w-full py-3 rounded-md text-sm font-semibold border border-border bg-surface text-text hover:bg-canvas transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 cursor-pointer"
-              >
-                {isSubmitting ? "Initializing..." : "Initialize Device"}
-              </button>
-            ) : (
-              <button
-                id="start-session-btn"
-                onClick={() => {
-                  setActionError(null);
-                  setIsStartModalOpen(true);
-                }}
-                disabled={isSubmitting || hasFault || isRaining}
-                className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-md bg-brand hover:bg-brand-600 text-white font-semibold text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive disabled:opacity-50 cursor-pointer"
-              >
-                <Play className="w-4 h-4 fill-white" weight="fill" />
-                <span>Start Drying Session</span>
-              </button>
-            )}
-          </>
+        {isOnline && isObstructionFault && (
+          <button
+            id="clear-obstruction-btn"
+            onClick={() => withSubmit(onClearObstruction)}
+            disabled={isSubmitting}
+            className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-md bg-warning-soft border border-warning-border text-warning hover:bg-warning-100 font-semibold text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive cursor-pointer disabled:opacity-50"
+          >
+            <WarningCircle className="w-4 h-4" weight="bold" />
+            <span>
+              {isSubmitting
+                ? "Resetting Indoors..."
+                : "Clear Alert & Retract Indoors"}
+            </span>
+          </button>
         )}
 
-        {/* 2. Pending Schedule State */}
-        {isOnline && isPending && (
+        {isOnline && !isObstructionFault && isMoving && (
+          <button
+            disabled
+            className="w-full py-3 rounded-md text-sm font-semibold border border-border bg-canvas text-text-muted opacity-60 cursor-not-allowed"
+          >
+            {motorStatus === "moving_in"
+              ? "Retracting indoors... Please wait"
+              : "Deploying outdoors... Please wait"}
+          </button>
+        )}
+
+        {isOnline && !isObstructionFault && !isMoving && isInactive && (
+          <button
+            id="start-session-btn"
+            onClick={handleStartAttempt}
+            disabled={isSubmitting}
+            className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-md bg-brand hover:bg-brand-600 text-white font-semibold text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive disabled:opacity-50 cursor-pointer"
+          >
+            <Play className="w-4 h-4 fill-white" weight="fill" />
+            <span>
+              {isDeployedOutdoors
+                ? "Track Deployed Session"
+                : "Start Drying Session"}
+            </span>
+          </button>
+        )}
+
+        {isOnline && !isObstructionFault && !isMoving && isPending && (
           <div className="flex flex-col gap-2.5">
             <button
               id="deploy-now-btn"
-              onClick={() => withSubmit(onDeploy)}
-              disabled={isSubmitting || isMoving || hasFault || isRaining}
+              onClick={handleDeployAttempt}
+              disabled={isSubmitting}
               className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-md bg-brand hover:bg-brand-600 text-white font-semibold text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive disabled:opacity-50 cursor-pointer"
             >
               <Play className="w-4 h-4 fill-white" weight="fill" />
-              <span>{isMoving ? "Moving..." : "Deploy Now"}</span>
+              <span>Deploy Now</span>
             </button>
             <button
               id="cancel-pending-btn"
               onClick={() => setIsEndModalOpen(true)}
-              disabled={isSubmitting || isMoving}
+              disabled={isSubmitting}
               className="w-full py-2.5 rounded-md text-xs font-semibold border border-border text-text-muted hover:text-danger hover:bg-danger-soft transition-colors disabled:opacity-50 cursor-pointer"
             >
               Cancel Session
@@ -287,66 +307,63 @@ function ControlPanel({
           </div>
         )}
 
-        {/* 3. Active Session State: Pause & Retract */}
-        {isOnline && isActive && (
+        {isOnline && !isObstructionFault && !isMoving && isActive && (
           <button
             id="pause-retract-btn"
             onClick={() => {
               setActionError(null);
               setIsPauseModalOpen(true);
             }}
-            disabled={isSubmitting || isMoving}
+            disabled={isSubmitting}
             className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-md border border-danger text-danger hover:bg-danger-soft text-sm font-semibold transition-all hover:-translate-y-0.5 active:translate-y-0 cursor-pointer disabled:opacity-50"
           >
             <Pause className="w-4 h-4" weight="bold" />
-            <span>{isMoving ? "Retracting..." : "Pause & Retract"}</span>
+            <span>Pause & Retract</span>
           </button>
         )}
 
-        {/* 4. Paused State: Resume & Deploy (Blue) OR End Session */}
-        {isOnline && isPausedOrInterrupted && (
-          <div className="flex flex-col gap-2.5">
-            <button
-              id="resume-session-btn"
-              onClick={() => withSubmit(onDeploy)}
-              disabled={isSubmitting || isMoving || hasFault || isRaining}
-              className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-md bg-brand hover:bg-brand-600 text-white font-semibold text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive disabled:opacity-50 cursor-pointer"
-            >
-              <Play className="w-4 h-4 fill-white" weight="fill" />
-              <span>
-                {isMoving
-                  ? "Moving..."
-                  : isRaining
-                    ? "Rain Active (Locked)"
-                    : "Resume & Deploy"}
-              </span>
-            </button>
+        {isOnline &&
+          !isObstructionFault &&
+          !isMoving &&
+          isPausedOrInterrupted && (
+            <div className="flex flex-col gap-2.5">
+              <button
+                id="resume-session-btn"
+                onClick={handleDeployAttempt}
+                disabled={isSubmitting}
+                className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-md bg-brand hover:bg-brand-600 text-white font-semibold text-sm transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive disabled:opacity-50 cursor-pointer"
+              >
+                <Play className="w-4 h-4 fill-white" weight="fill" />
+                <span>Resume & Deploy</span>
+              </button>
 
-            <button
-              id="end-session-btn"
-              onClick={() => {
-                setActionError(null);
-                setIsEndModalOpen(true);
-              }}
-              disabled={isSubmitting || isMoving}
-              className="w-full py-2.5 rounded-md text-xs font-semibold border border-border text-text-muted hover:text-danger hover:bg-danger-soft transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              End Session
-            </button>
-          </div>
-        )}
+              <button
+                id="end-session-btn"
+                onClick={() => {
+                  setActionError(null);
+                  setIsEndModalOpen(true);
+                }}
+                disabled={isSubmitting}
+                className="w-full py-2.5 rounded-md text-xs font-semibold border border-border text-text-muted hover:text-danger hover:bg-danger-soft transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                End Session
+              </button>
+            </div>
+          )}
       </div>
 
-      {/* Start Session Modal */}
       <Modal
         isOpen={isStartModalOpen}
         onClose={() => setIsStartModalOpen(false)}
-        title="Start Drying Session"
+        title={
+          isDeployedOutdoors ? "Track Deployed Session" : "Start Drying Session"
+        }
       >
         <div className="flex flex-col gap-4">
           <p className="text-sm text-text-muted leading-relaxed">
-            Select the primary fabric type to initialize telemetry and deploy
-            the clothesline outdoors.
+            {isDeployedOutdoors
+              ? "The clothesline is already outside. Select fabric type to begin tracking drying progress."
+              : "Select the primary fabric type to initialize telemetry and deploy the clothesline outdoors."}
           </p>
 
           <div className="flex flex-col gap-1.5">
@@ -378,13 +395,16 @@ function ControlPanel({
               disabled={isSubmitting}
               className="px-4 py-2 rounded-md bg-brand hover:bg-brand-600 text-white font-semibold text-xs transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive disabled:opacity-50 cursor-pointer"
             >
-              {isSubmitting ? "Starting..." : "Start & Deploy"}
+              {isSubmitting
+                ? "Starting..."
+                : isDeployedOutdoors
+                  ? "Track Session"
+                  : "Start & Deploy"}
             </button>
           </div>
         </div>
       </Modal>
 
-      {/* Pause Confirmation Modal */}
       <Modal
         isOpen={isPauseModalOpen}
         onClose={() => setIsPauseModalOpen(false)}
@@ -414,7 +434,6 @@ function ControlPanel({
         </div>
       </Modal>
 
-      {/* End Session Confirmation Modal */}
       <Modal
         isOpen={isEndModalOpen}
         onClose={() => setIsEndModalOpen(false)}
@@ -439,6 +458,37 @@ function ControlPanel({
               className="px-4 py-2 rounded-md bg-danger hover:bg-danger-600 text-white font-semibold text-xs transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive cursor-pointer disabled:opacity-50"
             >
               {isSubmitting ? "Ending..." : "End Session"}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={isRainBlockedModalOpen}
+        onClose={() => setIsRainBlockedModalOpen(false)}
+        title={null}
+      >
+        <div className="flex flex-col items-center text-center gap-4 py-2">
+          <div className="w-12 h-12 rounded-full bg-warning-soft text-warning border border-warning-border flex items-center justify-center shrink-0">
+            <WarningCircle className="w-6 h-6" weight="bold" />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <h3 className="text-base font-bold font-display text-text">
+              Deployment Blocked
+            </h3>
+            <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+              The physical rain sensor detects active rain. Deployment is
+              blocked to keep your laundry protected.
+            </p>
+          </div>
+
+          <div className="w-full pt-2">
+            <button
+              onClick={() => setIsRainBlockedModalOpen(false)}
+              className="w-full px-4 py-2.5 rounded-md border border-border text-xs font-semibold text-text hover:bg-canvas transition-colors cursor-pointer"
+            >
+              Understood
             </button>
           </div>
         </div>

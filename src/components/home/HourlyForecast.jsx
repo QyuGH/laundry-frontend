@@ -9,7 +9,9 @@ function HourlyForecast({ hours }) {
         <span className="text-xs font-bold uppercase tracking-wider text-brand font-display">
           Hourly Weather Timeline (7 AM – 5 PM)
         </span>
-        <span className="text-[11px] text-text-muted">Lower rain is safer</span>
+        <span className="text-[11px] text-text-muted">
+          Lower chance of rain is safer
+        </span>
       </div>
 
       <div className="hidden md:flex gap-3 overflow-x-auto pb-2 pt-1 scrollbar-thin">

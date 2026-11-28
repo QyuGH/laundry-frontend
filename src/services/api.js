@@ -2,15 +2,6 @@ import { auth } from "../firebase/firebaseConfig";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
 
-/**
- * Authenticated HTTP wrapper for all backend API calls.
- * Attaches the current user's Firebase JWT token to every request.
- *
- * @param {string} path - The API endpoint path.
- * @param {object} [options={}] - Optional fetch options.
- * @returns {Promise<object>} Parsed JSON response body.
- * @throws {Error} If the response status is not OK.
- */
 const apiFetch = async (path, options = {}) => {
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
 
@@ -33,7 +24,6 @@ const apiFetch = async (path, options = {}) => {
   return data;
 };
 
-// Home Page Routes
 export const getDeviceWeather = () => apiFetch("/api/device/weather");
 export const getPlan = () => apiFetch("/api/plan");
 export const generatePlan = () =>
@@ -46,7 +36,6 @@ export const updateDeviceLocation = (locationData) =>
     body: JSON.stringify(locationData),
   });
 
-// Monitoring Page Routes
 export const getActiveSession = () => apiFetch("/api/session/active");
 export const startSession = (sessionData) =>
   apiFetch("/api/session/start", {
@@ -59,6 +48,8 @@ export const retractSession = () =>
   apiFetch("/api/session/retract", { method: "POST" });
 export const endSession = () =>
   apiFetch("/api/session/end", { method: "POST" });
+export const clearObstruction = () =>
+  apiFetch("/api/session/clear-obstruction", { method: "POST" });
 export const createSchedule = (scheduleData) =>
   apiFetch("/api/schedule", {
     method: "POST",
@@ -75,7 +66,6 @@ export const updateSchedule = (scheduleId, scheduleData) =>
     body: JSON.stringify(scheduleData),
   });
 
-// Activity Log Routes
 export const getSessionHistory = (limit = 10, lastSessionId = null) => {
   const query = `?limit=${limit}${lastSessionId ? `&lastSessionId=${lastSessionId}` : ""}`;
   return apiFetch(`/api/session/history${query}`);
@@ -87,7 +77,6 @@ export const getSessionSnapshots = (sessionId) =>
 export const getDeviceLogs = (limit = 10) =>
   apiFetch(`/api/activity-logs?limit=${limit}`);
 
-// Account Settings Routes
 export const getDevice = () => apiFetch("/api/device");
 export const updateDeviceName = (name) =>
   apiFetch("/api/device/name", {
@@ -110,7 +99,6 @@ export const updateProfile = (name) =>
     body: JSON.stringify({ name }),
   });
 
-// Notification Routes
 export const getUserNotifications = () => apiFetch("/api/notifications");
 export const markNotificationAsRead = (notificationId) =>
   apiFetch(`/api/notifications/${notificationId}/read`, { method: "PATCH" });
