@@ -118,7 +118,7 @@ function DryingEstimate({ session, progressData, isLoading }) {
             <div className="flex items-center gap-1.5 text-text-muted">
               <Clock className="w-3.5 h-3.5 text-brand" weight="bold" />
               <span className="text-[11px] font-bold uppercase tracking-wider font-display">
-                Est. Remaining
+                ESTIMATED TIME
               </span>
             </div>
             <span className="text-base sm:text-lg font-bold font-display text-text">

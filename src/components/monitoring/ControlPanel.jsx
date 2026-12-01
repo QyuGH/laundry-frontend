@@ -1,13 +1,38 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import Modal from "../common/Modal";
 import { Play, Pause, WarningCircle } from "@phosphor-icons/react";
 
-const FABRIC_BASELINES = {
-  synthetic: 2,
-  blended: 3,
-  cotton: 4,
-  heavy: 6,
-};
+const FABRIC_OPTIONS = [
+  {
+    value: "synthetic",
+    baselineHours: 2,
+    title: "Light Fabrics",
+    durationLabel: "~2 hrs",
+    caption: "Sportswear, dri-fit shirts, jersey, swimwear, thin undergarments",
+  },
+  {
+    value: "blended",
+    baselineHours: 3,
+    title: "Everyday Wear",
+    durationLabel: "~3 hrs",
+    caption:
+      "Daily t-shirts, polo shirts, school uniforms, office wear, pambahay",
+  },
+  {
+    value: "cotton",
+    baselineHours: 4,
+    title: "Regular Fabrics",
+    durationLabel: "~4 hrs",
+    caption: "Cotton shirts, shorts, pillowcases, baby clothes",
+  },
+  {
+    value: "heavy",
+    baselineHours: 6,
+    title: "Heavy Fabrics",
+    durationLabel: "~6 hrs",
+    caption: "Maong pants (jeans), bath towels, hoodies, jackets",
+  },
+];
 
 function ControlPanel({
   session,
@@ -78,6 +103,7 @@ function ControlPanel({
       return;
     }
     setActionError(null);
+    setFabricType("synthetic");
     setIsStartModalOpen(true);
   };
 
@@ -181,9 +207,12 @@ function ControlPanel({
 
   const handleConfirmStart = () =>
     withSubmit(async () => {
+      const selectedFabric =
+        FABRIC_OPTIONS.find((item) => item.value === fabricType) ||
+        FABRIC_OPTIONS[0];
       await onStartSession({
-        fabricType,
-        fabricBaselineDuration: FABRIC_BASELINES[fabricType],
+        fabricType: selectedFabric.value,
+        fabricBaselineDuration: selectedFabric.baselineHours,
       });
       setIsStartModalOpen(false);
     });
@@ -360,26 +389,68 @@ function ControlPanel({
         }
       >
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-text-muted leading-relaxed">
+          <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
             {isDeployedOutdoors
               ? "The clothesline is already outside. Select fabric type to begin tracking drying progress."
               : "Select the primary fabric type to initialize telemetry and deploy the clothesline outdoors."}
           </p>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold uppercase tracking-wider text-brand font-display">
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-brand font-display">
               Fabric Type
-            </label>
-            <select
-              value={fabricType}
-              onChange={(e) => setFabricType(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-md border border-border bg-canvas text-text text-sm font-medium focus:outline-none focus:border-brand transition-colors cursor-pointer"
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Fabric Type"
+              className="flex flex-col gap-2 max-h-[55vh] overflow-y-auto pr-0.5"
             >
-              <option value="synthetic">Synthetic (Est. 2 hrs)</option>
-              <option value="blended">Blended (Est. 3 hrs)</option>
-              <option value="cotton">Cotton (Est. 4 hrs)</option>
-              <option value="heavy">Heavy / Thick (Est. 6 hrs)</option>
-            </select>
+              {FABRIC_OPTIONS.map((option) => {
+                const isSelected = fabricType === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    onClick={() => setFabricType(option.value)}
+                    className={`w-full text-left p-3 sm:p-3.5 rounded-md border transition-colors cursor-pointer flex flex-col gap-1 ${
+                      isSelected
+                        ? "border-brand bg-surface-brand"
+                        : "border-border bg-canvas/40 hover:bg-surface-raised hover:border-border-strong"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs sm:text-sm font-semibold font-display text-text">
+                        {option.title}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-pill ${
+                            isSelected
+                              ? "bg-brand-soft text-brand"
+                              : "bg-canvas text-text-muted"
+                          }`}
+                        >
+                          {option.durationLabel}
+                        </span>
+                        <span
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                            isSelected ? "border-brand" : "border-border-strong"
+                          }`}
+                        >
+                          {isSelected && (
+                            <span className="w-2 h-2 rounded-full bg-brand" />
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-[11px] sm:text-xs text-text-muted leading-snug">
+                      {option.caption}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-1">
