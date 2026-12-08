@@ -3,11 +3,9 @@ import { NavLink } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../../firebase/firebaseConfig";
 import Modal from "../common/Modal";
-import { Waves, SignOut } from "@phosphor-icons/react";
+import { SignOut } from "@phosphor-icons/react";
+import logo from "../../assets/logo/logo.png";
 
-/**
- * Desktop sidebar navigation following the reference design.
- */
 function Sidebar({ isCollapsed, navItems, unreadCount = 0 }) {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -17,7 +15,6 @@ function Sidebar({ isCollapsed, navItems, unreadCount = 0 }) {
     try {
       await signOut(auth);
     } catch (err) {
-      // Quietly fail
     } finally {
       setIsLoggingOut(false);
       setIsConfirmOpen(false);
@@ -35,14 +32,17 @@ function Sidebar({ isCollapsed, navItems, unreadCount = 0 }) {
           isCollapsed ? "w-20" : "w-60",
         ].join(" ")}
       >
-        {/* Brand Header */}
         <div
           className={[
             "h-16 flex items-center border-b border-border shrink-0",
             isCollapsed ? "justify-center px-0" : "px-5",
           ].join(" ")}
         >
-          <Waves className="w-6 h-6 text-brand shrink-0" weight="bold" />
+          <img
+            src={logo}
+            alt="Laun-Dry"
+            className="w-10 h-10 object-contain shrink-0"
+          />
           {!isCollapsed && (
             <span className="ml-3 text-text font-display font-bold text-base tracking-tight whitespace-nowrap">
               Laun-Dry
@@ -50,7 +50,6 @@ function Sidebar({ isCollapsed, navItems, unreadCount = 0 }) {
           )}
         </div>
 
-        {/* Navigation Items */}
         <nav className="flex-1 py-4 flex flex-col gap-1.5 px-3">
           {navItems.map((item) => {
             const IconComponent = item.icon;
@@ -74,7 +73,6 @@ function Sidebar({ isCollapsed, navItems, unreadCount = 0 }) {
               >
                 {({ isActive }) => (
                   <>
-                    {/* Active vertical accent pill on the left */}
                     {isActive && (
                       <span className="absolute -left-3 top-1.5 bottom-1.5 w-1 bg-brand rounded-r-full" />
                     )}
@@ -107,7 +105,6 @@ function Sidebar({ isCollapsed, navItems, unreadCount = 0 }) {
           })}
         </nav>
 
-        {/* Footer: Sign Out Button */}
         <div className="p-3 border-t border-border shrink-0">
           <button
             onClick={() => setIsConfirmOpen(true)}
@@ -125,7 +122,6 @@ function Sidebar({ isCollapsed, navItems, unreadCount = 0 }) {
         </div>
       </aside>
 
-      {/* Confirmation Modal */}
       <Modal
         isOpen={isConfirmOpen}
         onClose={() => !isLoggingOut && setIsConfirmOpen(false)}

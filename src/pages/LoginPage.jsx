@@ -6,6 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import PasswordInput from "../components/common/PasswordInput";
 import { Waves, Sun, Moon } from "@phosphor-icons/react";
+import logo from "../assets/logo/logo.png";
 
 function LoginPage() {
   const [email, setEmail] = useState("");
@@ -74,9 +75,11 @@ function LoginPage() {
 
       <div className="w-full max-w-sm bg-surface border border-border rounded-xl p-6 sm:p-8 shadow-card flex flex-col gap-6">
         <div className="flex flex-col items-center text-center">
-          <div className="w-14 h-14 rounded-xl bg-brand-soft flex items-center justify-center text-brand mb-3 shadow-xs">
-            <Waves className="w-7 h-7" weight="bold" />
-          </div>
+          <img
+            src={logo}
+            alt="Laun-Dry"
+            className="w-16 h-16 object-contain shrink-0"
+          />
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-widest text-brand font-display mb-1">
             Laun-Dry
           </h1>
