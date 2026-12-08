@@ -4,7 +4,6 @@ import {
   CloudRain,
   Sun,
   WindIcon,
-  Hourglass,
 } from "@phosphor-icons/react";
 import HourlyForecast from "./HourlyForecast";
 
@@ -53,6 +52,28 @@ const formatDryingHours = (hoursCounted, estimatedDryingDuration) => {
   return null;
 };
 
+const formatPeakRainHour = (hourlyBreakdown) => {
+  if (!Array.isArray(hourlyBreakdown) || hourlyBreakdown.length === 0) {
+    return null;
+  }
+  const peakEntry = hourlyBreakdown.reduce((best, curr) => {
+    if (!best) return curr;
+    return (curr.precipitationProbability ?? 0) >
+      (best.precipitationProbability ?? 0)
+      ? curr
+      : best;
+  }, null);
+
+  if (!peakEntry?.timestamp) return null;
+  const timePart = peakEntry.timestamp.slice(11, 16);
+  const [hourStr, minuteStr] = timePart.split(":");
+  const hourInt = parseInt(hourStr, 10);
+  if (isNaN(hourInt)) return null;
+  const period = hourInt >= 12 ? "PM" : "AM";
+  const displayHour = hourInt % 12 === 0 ? 12 : hourInt % 12;
+  return `${displayHour}:${minuteStr || "00"} ${period}`;
+};
+
 function ForecastDayCard({
   day,
   dayNumber,
@@ -79,6 +100,8 @@ function ForecastDayCard({
   ]
     .filter(Boolean)
     .join(" • ");
+
+  const peakRainHourLabel = formatPeakRainHour(day.hourlyBreakdown);
 
   return (
     <div
@@ -131,12 +154,6 @@ function ForecastDayCard({
               <span className="text-sm font-bold text-text">
                 {day.bestDryingWindow}
               </span>
-              {day.percentDryInBestWindow !== undefined &&
-                day.percentDryInBestWindow !== null && (
-                  <span className="text-xs text-text-muted">
-                    {day.percentDryInBestWindow}% of a thick load dries
-                  </span>
-                )}
             </div>
           </div>
         ) : (
@@ -168,12 +185,11 @@ function ForecastDayCard({
             <span className="text-sm font-bold text-text">
               {day.peakRainProbability !== undefined &&
               day.peakRainProbability !== null
-                ? `${day.peakRainProbability}% Peak`
+                ? peakRainHourLabel
+                  ? `${day.peakRainProbability}% Peak at ${peakRainHourLabel}`
+                  : `${day.peakRainProbability}% Peak`
                 : "Low Risk"}
             </span>
-            {day.rainWindow && (
-              <span className="text-xs text-text-muted">{day.rainWindow}</span>
-            )}
           </div>
         </div>
       </div>

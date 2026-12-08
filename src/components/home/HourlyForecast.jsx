@@ -74,7 +74,7 @@ function HourlyForecast({ hours }) {
         })}
       </div>
 
-      <div className="flex md:hidden flex-col gap-2 max-h-80 overflow-y-auto scrollbar-thin pr-1">
+      <div className="flex md:hidden flex-col rounded-lg border border-border bg-surface divide-y divide-border max-h-80 overflow-y-auto scrollbar-thin">
         {hours.map((hourObj, index) => {
           const timePart = (hourObj.timestamp || "").slice(11, 16);
           const [hourStr, minuteStr] = timePart.split(":");
@@ -90,42 +90,51 @@ function HourlyForecast({ hours }) {
           return (
             <div
               key={index}
-              className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-surface"
+              className="grid grid-cols-[68px_1fr_auto_auto] items-center gap-3 px-3.5 py-2.5"
             >
-              <span className="text-xs font-bold font-display text-text px-2.5 py-0.5 rounded-full bg-surface-raised border border-border min-w-[75px] text-center">
+              <span className="text-xs font-bold font-display text-text whitespace-nowrap">
                 {timeLabel}
               </span>
 
               <div className="flex items-center gap-1.5">
                 {isHighRain ? (
-                  <CloudRain className="w-4 h-4 text-danger" weight="fill" />
+                  <CloudRain
+                    className="w-4 h-4 text-danger shrink-0"
+                    weight="fill"
+                  />
                 ) : isModerateRain ? (
-                  <CloudRain className="w-4 h-4 text-warning" weight="bold" />
+                  <CloudRain
+                    className="w-4 h-4 text-warning shrink-0"
+                    weight="bold"
+                  />
                 ) : (
-                  <Sun className="w-4 h-4 text-brand" weight="bold" />
+                  <Sun className="w-4 h-4 text-brand shrink-0" weight="bold" />
                 )}
-                <span className="text-xs font-bold text-text">
-                  {rainProb}%{" "}
-                  <span className="text-[10px] text-text-muted font-normal">
-                    Rain
-                  </span>
+                <span className="text-xs font-bold text-text">{rainProb}%</span>
+              </div>
+
+              <div
+                className="flex items-center gap-1 text-xs text-text"
+                title="Temperature"
+              >
+                <ThermometerSimple
+                  className="w-3.5 h-3.5 text-warning shrink-0"
+                  weight="bold"
+                />
+                <span className="font-semibold">
+                  {Math.round(hourObj.temperature)}°
                 </span>
               </div>
 
-              <div className="flex items-center gap-3 text-xs text-text">
-                <div className="flex items-center gap-1" title="Temperature">
-                  <ThermometerSimple
-                    className="w-3.5 h-3.5 text-warning"
-                    weight="bold"
-                  />
-                  <span className="font-semibold">
-                    {Math.round(hourObj.temperature)}°
-                  </span>
-                </div>
-                <div className="flex items-center gap-1" title="Humidity">
-                  <Drop className="w-3.5 h-3.5 text-info" weight="bold" />
-                  <span className="font-semibold">{hourObj.humidity}%</span>
-                </div>
+              <div
+                className="flex items-center gap-1 text-xs text-text"
+                title="Humidity"
+              >
+                <Drop
+                  className="w-3.5 h-3.5 text-info shrink-0"
+                  weight="bold"
+                />
+                <span className="font-semibold">{hourObj.humidity}%</span>
               </div>
             </div>
           );

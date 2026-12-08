@@ -268,24 +268,6 @@ function PlannerSection({
                 </span>
               </div>
             </div>
-
-            <div className="flex-1 flex items-start gap-3 py-3 md:py-0 md:pl-5 border-t border-border md:border-t-0 md:border-l">
-              <CloudRain
-                className="w-4 h-4 text-brand mt-0.5 shrink-0"
-                weight="bold"
-              />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted font-display">
-                  Lowest Peak Rain Chance
-                </span>
-                <span className="text-sm font-bold text-text">
-                  {bestDay.peakRainProbability !== undefined &&
-                  bestDay.peakRainProbability !== null
-                    ? `${bestDay.peakRainProbability}%`
-                    : "Low Risk"}
-                </span>
-              </div>
-            </div>
           </div>
         </div>
       )}
@@ -365,13 +347,6 @@ function PlannerSection({
             Swipe or use the arrow buttons to view another day.
           </p>
         </div>
-      )}
-
-      {hasVerdictLabel && (
-        <p className="text-xs text-text-muted text-center pt-2 border-t border-border">
-          Drying hours and percentages are estimates for heavy fabrics like
-          jeans.
-        </p>
       )}
     </section>
   );
