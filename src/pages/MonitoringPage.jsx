@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 import useRtdbListener from "../hooks/useRtdbListener";
 import useDeviceConnection from "../hooks/useDeviceConnection";
@@ -20,8 +20,8 @@ import {
 } from "../services/api";
 
 function MonitoringPage() {
-  const { claims } = useAuth();
-  const deviceId = claims?.deviceId ?? null;
+  const { activeDeviceId, activeDevice, devices, switchDevice } = useAuth();
+  const deviceId = activeDeviceId;
 
   const [session, setSession] = useState(null);
   const [schedule, setSchedule] = useState(null);
@@ -40,9 +40,16 @@ function MonitoringPage() {
     deviceId ? `devices/${deviceId}/dryingProgress` : null,
   );
 
-  const deviceConnection = useDeviceConnection(rtdbStatus);
+  const deviceConnection = useDeviceConnection(rtdbStatus, Boolean(deviceId));
 
-  const fetchSessionData = async () => {
+  const fetchSessionData = useCallback(async () => {
+    if (!deviceId) {
+      setSession(null);
+      setSchedule(null);
+      setIsSessionLoading(false);
+      return;
+    }
+    setIsSessionLoading(true);
     try {
       const response = await getActiveSession();
       if (response && response.session) {
@@ -58,17 +65,21 @@ function MonitoringPage() {
     } finally {
       setIsSessionLoading(false);
     }
-  };
+  }, [deviceId]);
 
   useEffect(() => {
     fetchSessionData();
-  }, []);
+  }, [fetchSessionData]);
 
   useEffect(() => {
     if (rtdbStatus?.sessionUpdateTrigger) {
       fetchSessionData();
     }
-  }, [rtdbStatus?.sessionUpdateTrigger, rtdbStatus?.sessionStatus]);
+  }, [
+    rtdbStatus?.sessionUpdateTrigger,
+    rtdbStatus?.sessionStatus,
+    fetchSessionData,
+  ]);
 
   const handleStartSession = async (sessionData) => {
     try {
@@ -188,6 +199,9 @@ function MonitoringPage() {
             hasObstruction={rtdbStatus?.hasObstruction}
             rainDetected={sensors?.rainDetected}
             pulleyPosition={rtdbStatus?.pulleyPosition}
+            activeDevice={activeDevice}
+            devices={devices}
+            onSwitchDevice={switchDevice}
             onStartSession={handleStartSession}
             onDeploy={handleDeploy}
             onRetract={handleRetract}

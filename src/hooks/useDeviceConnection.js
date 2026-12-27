@@ -2,10 +2,15 @@ import { useState, useEffect } from "react";
 
 const STALE_THRESHOLD_MS = 30000;
 
-function useDeviceConnection(rtdbStatus) {
-  const [status, setStatus] = useState("checking");
+function useDeviceConnection(rtdbStatus, hasDevice = true) {
+  const [status, setStatus] = useState(hasDevice ? "checking" : "offline");
 
   useEffect(() => {
+    if (!hasDevice) {
+      setStatus("offline");
+      return;
+    }
+
     if (!rtdbStatus) {
       setStatus("checking");
       return;
@@ -36,7 +41,7 @@ function useDeviceConnection(rtdbStatus) {
     const interval = setInterval(checkLiveness, 5000);
 
     return () => clearInterval(interval);
-  }, [rtdbStatus]);
+  }, [rtdbStatus, hasDevice]);
 
   return status;
 }

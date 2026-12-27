@@ -1,12 +1,33 @@
 import { auth } from "../firebase/firebaseConfig";
 
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || "http://localhost:5000";
+const ACTIVE_DEVICE_STORAGE_KEY = "laundry_active_device_id";
+
+export const getStoredActiveDeviceId = () => {
+  try {
+    return localStorage.getItem(ACTIVE_DEVICE_STORAGE_KEY) || null;
+  } catch {
+    return null;
+  }
+};
+
+export const setStoredActiveDeviceId = (deviceId) => {
+  try {
+    if (deviceId) {
+      localStorage.setItem(ACTIVE_DEVICE_STORAGE_KEY, deviceId);
+    } else {
+      localStorage.removeItem(ACTIVE_DEVICE_STORAGE_KEY);
+    }
+  } catch {}
+};
 
 const apiFetch = async (path, options = {}) => {
   const token = auth.currentUser ? await auth.currentUser.getIdToken() : null;
+  const activeDeviceId = getStoredActiveDeviceId();
 
   const headers = { "Content-Type": "application/json" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (activeDeviceId) headers["x-device-id"] = activeDeviceId;
 
   const response = await fetch(`${BACKEND_URL}${path}`, {
     headers,
@@ -23,6 +44,12 @@ const apiFetch = async (path, options = {}) => {
 
   return data;
 };
+
+export const registerUser = (userData) =>
+  apiFetch("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify(userData),
+  });
 
 export const getDeviceWeather = () => apiFetch("/api/device/weather");
 export const getPlan = () => apiFetch("/api/plan");
@@ -78,6 +105,16 @@ export const getDeviceLogs = (limit = 10) =>
   apiFetch(`/api/activity-logs?limit=${limit}`);
 
 export const getDevice = () => apiFetch("/api/device");
+export const getDeviceList = () => apiFetch("/api/device/list");
+export const claimDevice = (deviceId) =>
+  apiFetch("/api/device/claim", {
+    method: "POST",
+    body: JSON.stringify({ deviceId }),
+  });
+export const unlinkDevice = (deviceId = null) => {
+  const query = deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : "";
+  return apiFetch(`/api/device/unlink${query}`, { method: "DELETE" });
+};
 export const updateDeviceName = (name) =>
   apiFetch("/api/device/name", {
     method: "PUT",

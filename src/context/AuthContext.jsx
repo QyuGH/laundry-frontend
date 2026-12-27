@@ -1,4 +1,10 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from "react";
 import {
   onAuthStateChanged,
   setPersistence,
@@ -6,49 +12,79 @@ import {
   signOut,
 } from "firebase/auth";
 import { auth } from "../firebase/firebaseConfig";
+import {
+  getDeviceList,
+  getStoredActiveDeviceId,
+  setStoredActiveDeviceId,
+} from "../services/api";
 
 const AuthContext = createContext(null);
 
-const INACTIVITY_LIMIT_MS = 30 * 60 * 1000; // 30 minutes
+const INACTIVITY_LIMIT_MS = 30 * 60 * 1000;
 
-/**
- * Provides authentication state, manages session persistence,
- * and monitors user activity for automatic logout after 30 minutes of idle time.
- *
- * @param {object} props
- * @param {React.ReactNode} props.children
- * @returns {JSX.Element}
- */
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [claims, setClaims] = useState(null);
+  const [devices, setDevices] = useState([]);
+  const [activeDeviceId, setActiveDeviceId] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
-  // Set persistence once on initialization
-  useEffect(() => {
-    setPersistence(auth, browserSessionPersistence).catch((error) => {
-      // Quietly log error if persistence fails (optional fallback handling)
-    });
+  const refreshDevices = useCallback(async (fallbackClaimDeviceId = null) => {
+    try {
+      const response = await getDeviceList();
+      const list = response?.devices || [];
+      setDevices(list);
+
+      const stored = getStoredActiveDeviceId();
+      const validStored = list.find((d) => d.id === stored)?.id;
+      const nextId =
+        validStored || list[0]?.id || fallbackClaimDeviceId || null;
+
+      setStoredActiveDeviceId(nextId);
+      setActiveDeviceId(nextId);
+    } catch {
+      const fallback = fallbackClaimDeviceId || null;
+      setDevices([]);
+      setStoredActiveDeviceId(fallback);
+      setActiveDeviceId(fallback);
+    }
   }, []);
 
-  // Monitor auth state changes
+  const switchDevice = useCallback(
+    (deviceId) => {
+      if (!deviceId) return;
+      const exists = devices.some((d) => d.id === deviceId);
+      if (!exists) return;
+      setStoredActiveDeviceId(deviceId);
+      setActiveDeviceId(deviceId);
+    },
+    [devices],
+  );
+
+  useEffect(() => {
+    setPersistence(auth, browserSessionPersistence).catch(() => {});
+  }, []);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         setUser(firebaseUser);
         const tokenResult = await firebaseUser.getIdTokenResult();
         setClaims(tokenResult.claims);
+        await refreshDevices(tokenResult.claims?.deviceId || null);
       } else {
         setUser(null);
         setClaims(null);
+        setDevices([]);
+        setStoredActiveDeviceId(null);
+        setActiveDeviceId(null);
       }
       setAuthLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [refreshDevices]);
 
-  // Inactivity timeout logic
   useEffect(() => {
     if (!user) return;
 
@@ -57,9 +93,7 @@ export const AuthProvider = ({ children }) => {
     const logoutUser = async () => {
       try {
         await signOut(auth);
-      } catch (err) {
-        // Quietly fail
-      }
+      } catch {}
     };
 
     const resetTimer = () => {
@@ -67,13 +101,11 @@ export const AuthProvider = ({ children }) => {
       timeoutId = setTimeout(logoutUser, INACTIVITY_LIMIT_MS);
     };
 
-    // User activity listeners
     const events = ["mousemove", "keydown", "click", "scroll"];
     events.forEach((event) => {
       window.addEventListener(event, resetTimer);
     });
 
-    // Start initial timer
     resetTimer();
 
     return () => {
@@ -84,11 +116,30 @@ export const AuthProvider = ({ children }) => {
     };
   }, [user]);
 
+  const activeDevice = devices.find((d) => d.id === activeDeviceId) || null;
+
   return (
-    <AuthContext.Provider value={{ user, claims, authLoading }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        claims,
+        devices,
+        activeDeviceId,
+        activeDevice,
+        switchDevice,
+        refreshDevices,
+        authLoading,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 };
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+};

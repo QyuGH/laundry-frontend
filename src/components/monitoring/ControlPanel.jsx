@@ -1,19 +1,24 @@
 import { useState, useCallback } from "react";
 import Modal from "../common/Modal";
-import { Play, Pause, WarningCircle } from "@phosphor-icons/react";
+import {
+  Play,
+  Pause,
+  WarningCircle,
+  ArrowsLeftRight,
+} from "@phosphor-icons/react";
 
 const FABRIC_OPTIONS = [
   {
     value: "synthetic",
     baselineHours: 2,
-    title: "Light Fabrics",
+    title: "Light / Quick-Dry (Synthetic)",
     durationLabel: "~2 hrs",
     caption: "Sportswear, dri-fit shirts, jersey, swimwear, thin undergarments",
   },
   {
     value: "blended",
     baselineHours: 3,
-    title: "Everyday Wear",
+    title: "Mixed / Everyday Wear (Blended)",
     durationLabel: "~3 hrs",
     caption:
       "Daily t-shirts, polo shirts, school uniforms, office wear, pambahay",
@@ -21,16 +26,16 @@ const FABRIC_OPTIONS = [
   {
     value: "cotton",
     baselineHours: 4,
-    title: "Regular Fabrics",
+    title: "Cotton / Regular Wash (Cotton)",
     durationLabel: "~4 hrs",
-    caption: "Cotton shirts, shorts, pillowcases, baby clothes",
+    caption: "Cotton shirts, shorts, pillowcases, bedsheets, baby clothes",
   },
   {
     value: "heavy",
     baselineHours: 6,
-    title: "Heavy Fabrics",
+    title: "Thick / Heavy Loads (Heavy)",
     durationLabel: "~6 hrs",
-    caption: "Maong pants (jeans), bath towels, hoodies, jackets",
+    caption: "Maong pants (jeans), bath towels, hoodies, jackets, blankets",
   },
 ];
 
@@ -42,6 +47,9 @@ function ControlPanel({
   hasObstruction,
   rainDetected,
   pulleyPosition,
+  activeDevice,
+  devices = [],
+  onSwitchDevice,
   onStartSession,
   onDeploy,
   onRetract,
@@ -53,6 +61,8 @@ function ControlPanel({
   const [isPauseModalOpen, setIsPauseModalOpen] = useState(false);
   const [isEndModalOpen, setIsEndModalOpen] = useState(false);
   const [isRainBlockedModalOpen, setIsRainBlockedModalOpen] = useState(false);
+  const [isSwitchModalOpen, setIsSwitchModalOpen] = useState(false);
+  const [selectedSwitchId, setSelectedSwitchId] = useState(null);
   const [fabricType, setFabricType] = useState("synthetic");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState(null);
@@ -113,6 +123,18 @@ function ControlPanel({
       return;
     }
     withSubmit(onDeploy);
+  };
+
+  const handleOpenSwitchModal = () => {
+    setSelectedSwitchId(activeDevice?.id || devices[0]?.id || null);
+    setIsSwitchModalOpen(true);
+  };
+
+  const handleConfirmSwitch = () => {
+    if (selectedSwitchId && onSwitchDevice) {
+      onSwitchDevice(selectedSwitchId);
+    }
+    setIsSwitchModalOpen(false);
   };
 
   const statusBadge = (() => {
@@ -231,10 +253,31 @@ function ControlPanel({
 
   return (
     <section className="rounded-lg border border-border bg-surface p-6 sm:p-8 shadow-card flex flex-col gap-5 flex-1">
-      <div className="flex flex-col">
-        <span className="text-xs font-bold tracking-widest text-brand uppercase font-display">
-          Controls
-        </span>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex flex-col">
+          <span className="text-xs font-bold tracking-widest text-brand uppercase font-display">
+            Controls
+          </span>
+          {activeDevice && (
+            <span className="text-xs text-text-muted mt-0.5">
+              Active:{" "}
+              <span className="font-semibold text-text">
+                {activeDevice.name}
+              </span>
+            </span>
+          )}
+        </div>
+
+        {devices.length > 1 && (
+          <button
+            type="button"
+            onClick={handleOpenSwitchModal}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-border bg-canvas text-xs font-semibold text-text hover:border-border-strong hover:text-brand transition-colors cursor-pointer shrink-0"
+          >
+            <ArrowsLeftRight className="w-3.5 h-3.5" weight="bold" />
+            <span>Switch Device</span>
+          </button>
+        )}
       </div>
 
       <div className="rounded-lg border border-border bg-canvas/40 p-4.5 sm:p-5 flex flex-col gap-1.5">
@@ -380,6 +423,75 @@ function ControlPanel({
             </div>
           )}
       </div>
+
+      <Modal
+        isOpen={isSwitchModalOpen}
+        onClose={() => setIsSwitchModalOpen(false)}
+        title="Switch Active Device"
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+            Select which clothesline device you want to monitor and control.
+          </p>
+
+          <div
+            role="radiogroup"
+            aria-label="Select Device"
+            className="flex flex-col gap-2 max-h-[55vh] overflow-y-auto pr-0.5"
+          >
+            {devices.map((dev) => {
+              const isSelected = selectedSwitchId === dev.id;
+              return (
+                <button
+                  key={dev.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  onClick={() => setSelectedSwitchId(dev.id)}
+                  className={`w-full text-left p-3 sm:p-3.5 rounded-md border transition-colors cursor-pointer flex flex-col gap-1 ${
+                    isSelected
+                      ? "border-brand bg-surface-brand"
+                      : "border-border bg-canvas/40 hover:bg-surface-raised hover:border-border-strong"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs sm:text-sm font-semibold font-display text-text">
+                      {dev.name}
+                    </span>
+                    <span
+                      className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                        isSelected ? "border-brand" : "border-border-strong"
+                      }`}
+                    >
+                      {isSelected && (
+                        <span className="w-2 h-2 rounded-full bg-brand" />
+                      )}
+                    </span>
+                  </div>
+                  <span className="text-[11px] sm:text-xs text-text-muted leading-snug">
+                    {dev.shortLocationName || dev.locationName || dev.id}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border mt-1">
+            <button
+              onClick={() => setIsSwitchModalOpen(false)}
+              className="px-4 py-2 border border-border rounded-md text-xs font-semibold text-text hover:bg-canvas transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleConfirmSwitch}
+              className="px-4 py-2 rounded-md bg-brand hover:bg-brand-600 text-white font-semibold text-xs transition-all hover:-translate-y-0.5 active:translate-y-0 shadow-interactive cursor-pointer"
+            >
+              Switch Device
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         isOpen={isStartModalOpen}

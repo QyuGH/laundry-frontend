@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "../context/AuthContext";
 import {
   getSessionHistory,
   getSessionLogs,
@@ -8,6 +9,7 @@ import SessionList from "../components/activity/SessionList";
 import SessionDetailView from "../components/activity/SessionDetailView";
 
 function ActivityLogPage() {
+  const { activeDeviceId } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [lastSessionId, setLastSessionId] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -21,6 +23,13 @@ function ActivityLogPage() {
 
   const fetchHistory = useCallback(
     async (isLoadMore = false) => {
+      if (!activeDeviceId) {
+        setSessions([]);
+        setLastSessionId(null);
+        setHasMore(false);
+        setIsLoading(false);
+        return;
+      }
       setIsLoading(true);
       setError(null);
       try {
@@ -41,12 +50,15 @@ function ActivityLogPage() {
         setIsLoading(false);
       }
     },
-    [lastSessionId],
+    [activeDeviceId, lastSessionId],
   );
 
   useEffect(() => {
-    fetchHistory();
-  }, []);
+    setSelectedSession(null);
+    setSelectedSessionLogs([]);
+    setSelectedSessionSnapshots(null);
+    fetchHistory(false);
+  }, [activeDeviceId]);
 
   const handleSelectSession = async (session) => {
     setSelectedSession(session);
@@ -79,32 +91,28 @@ function ActivityLogPage() {
     setSelectedSessionSnapshots(null);
   };
 
-  return (
-    <div className="section-stack">
-      {error && (
-        <div className="rounded-lg border border-danger/30 bg-danger-soft p-4 text-xs font-medium text-danger">
-          {error}
-        </div>
-      )}
+  if (selectedSession) {
+    return (
+      <SessionDetailView
+        session={selectedSession}
+        logs={selectedSessionLogs}
+        snapshots={selectedSessionSnapshots}
+        isLoading={isLogsLoading}
+        error={error}
+        onBack={handleBackToList}
+      />
+    );
+  }
 
-      {selectedSession ? (
-        <SessionDetailView
-          session={selectedSession}
-          logs={selectedSessionLogs}
-          snapshots={selectedSessionSnapshots}
-          isLoading={isLogsLoading}
-          onBack={handleBackToList}
-        />
-      ) : (
-        <SessionList
-          sessions={sessions}
-          isLoading={isLoading}
-          hasMore={hasMore}
-          onLoadMore={() => fetchHistory(true)}
-          onSelectSession={handleSelectSession}
-        />
-      )}
-    </div>
+  return (
+    <SessionList
+      sessions={sessions}
+      isLoading={isLoading}
+      hasMore={hasMore}
+      error={error}
+      onSelectSession={handleSelectSession}
+      onLoadMore={() => fetchHistory(true)}
+    />
   );
 }
 

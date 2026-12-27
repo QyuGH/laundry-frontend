@@ -16,9 +16,9 @@ import {
 } from "../services/api";
 
 function HomePage() {
-  const { claims } = useAuth();
-  const deviceId = claims?.deviceId ?? null;
-  const hasDeviceAccess = !!claims?.deviceId;
+  const { activeDeviceId } = useAuth();
+  const deviceId = activeDeviceId;
+  const hasDeviceAccess = !!activeDeviceId;
 
   const [plan, setPlan] = useState(null);
   const [isExpired, setIsExpired] = useState(false);
@@ -27,7 +27,6 @@ function HomePage() {
   const [recentLogs, setRecentLogs] = useState([]);
   const [isLogsLoading, setIsLogsLoading] = useState(true);
 
-  // Error handling state
   const [errorMessage, setErrorMessage] = useState(null);
   const [errorTitle, setErrorTitle] = useState("Operation Failed");
   const [retryAction, setRetryAction] = useState(null);
@@ -45,9 +44,14 @@ function HomePage() {
     deviceId ? `devices/${deviceId}/status` : null,
   );
 
-  const deviceConnection = useDeviceConnection(rtdbStatus);
+  const deviceConnection = useDeviceConnection(rtdbStatus, hasDeviceAccess);
 
   useEffect(() => {
+    if (!deviceId) {
+      setPlan(null);
+      setIsExpired(false);
+      return;
+    }
     const fetchSavedPlan = async () => {
       try {
         const savedPlan = await getPlan();
@@ -59,23 +63,25 @@ function HomePage() {
             setIsExpired(nowTime > expiryTime);
           }
         }
-      } catch (err) {
-        // Quietly fail initial load
-      }
+      } catch {}
     };
     fetchSavedPlan();
-  }, []);
+  }, [deviceId]);
 
   useEffect(() => {
+    if (!deviceId) {
+      setRecentLogs([]);
+      setIsLogsLoading(false);
+      return;
+    }
     const fetchLogs = async () => {
-      if (!deviceId) return;
+      setIsLogsLoading(true);
       try {
         const response = await getDeviceLogs(15);
         if (response && response.logs) {
           setRecentLogs(response.logs);
         }
-      } catch (err) {
-        // Quietly fail
+      } catch {
       } finally {
         setIsLogsLoading(false);
       }

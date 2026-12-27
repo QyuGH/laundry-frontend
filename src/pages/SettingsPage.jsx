@@ -8,19 +8,26 @@ import MembersCard from "../components/settings/MembersCard";
 let settingsCache = {
   data: null,
   userId: null,
+  deviceId: null,
 };
 
 export const clearSettingsCache = () => {
   settingsCache = {
     data: null,
     userId: null,
+    deviceId: null,
   };
 };
 
 function SettingsPage() {
-  const { user } = useAuth();
+  const { user, activeDeviceId } = useAuth();
   const cached =
-    user?.uid && settingsCache.userId === user.uid ? settingsCache.data : null;
+    user?.uid &&
+    activeDeviceId &&
+    settingsCache.userId === user.uid &&
+    settingsCache.deviceId === activeDeviceId
+      ? settingsCache.data
+      : null;
 
   const [profileName, setProfileName] = useState(user?.displayName || "");
   const [device, setDevice] = useState(cached?.device || null);
@@ -32,6 +39,13 @@ function SettingsPage() {
 
   const fetchSettingsData = useCallback(
     async (showLoading = true) => {
+      if (!activeDeviceId) {
+        setDevice(null);
+        setMembers([]);
+        setRole("member");
+        setIsLoading(false);
+        return;
+      }
       if (showLoading) {
         setIsLoading(true);
       }
@@ -56,6 +70,7 @@ function SettingsPage() {
 
         settingsCache = {
           userId: user?.uid,
+          deviceId: activeDeviceId,
           data: {
             device: newDevice,
             members: newMembers,
@@ -68,11 +83,16 @@ function SettingsPage() {
         setIsLoading(false);
       }
     },
-    [user],
+    [user, activeDeviceId],
   );
 
   useEffect(() => {
-    if (!cached) {
+    if (cached) {
+      setDevice(cached.device);
+      setMembers(cached.members);
+      setRole(cached.role);
+      setIsLoading(false);
+    } else {
       fetchSettingsData(true);
     }
   }, [cached, fetchSettingsData]);
